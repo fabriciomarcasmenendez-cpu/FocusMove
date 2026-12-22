@@ -1,3 +1,4 @@
+import 'usage_panel.dart';
 import 'package:flutter/material.dart';
 
 void main() => runApp(const FocusMoveApp());
@@ -56,10 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const Center(child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Bienvenido a FocusMove. Aquí podrás consultar tu tiempo de pantalla.', textAlign: TextAlign.center),
-      )),
+      const UsagePanel(),
       ListView(children: [
         for (final routine in routines) ListTile(title: Text(routine)),
         if (routines.isEmpty) const ListTile(title: Text('Aún no hay rutinas.')),
