@@ -11,6 +11,8 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.Calendar
+import android.content.pm.PackageManager
+import android.Manifest
 
 class MainActivity : FlutterActivity() {
     private val channelName = "focus_move/usage"
@@ -31,6 +33,47 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "load" -> {
+                        val prefs = getSharedPreferences("focus", Context.MODE_PRIVATE)
+                        val routines = prefs.all.keys.filter { it.startsWith("routine_") }.mapNotNull { key ->
+                            val id = key.removePrefix("routine_").toIntOrNull() ?: return@mapNotNull null
+                            mapOf("id" to id, "name" to (prefs.getString(key, "") ?: ""), "minute" to prefs.getInt("minute_$id", 540))
+                        }
+                        val limits = prefs.all.keys.filter { it.startsWith("limit_") }.associate { key ->
+                            key.removePrefix("limit_") to prefs.getInt(key, 0)
+                        }
+                        result.success(mapOf("routines" to routines, "limits" to limits))
+                    }
+                    "saveRoutine" -> {
+                        val name = call.argument<String>("name")?.trim().orEmpty()
+                        val minute = call.argument<Int>("minute") ?: -1
+                        require(name.isNotEmpty() && minute in 0..1439)
+                        val prefs = getSharedPreferences("focus", Context.MODE_PRIVATE)
+                        val id = prefs.getInt("nextId", 1)
+                        prefs.edit().putInt("nextId", id + 1).putString("routine_$id", name).putInt("minute_$id", minute).apply()
+                        ReminderReceiver.schedule(this, id)
+                        result.success(id)
+                    }
+                    "deleteRoutine" -> {
+                        val id = call.argument<Int>("id") ?: error("Missing id")
+                        ReminderReceiver.cancel(this, id)
+                        getSharedPreferences("focus", Context.MODE_PRIVATE).edit().remove("routine_$id").remove("minute_$id").apply()
+                        result.success(null)
+                    }
+                    "setLimit" -> {
+                        val pkg = call.argument<String>("package") ?: error("Missing package")
+                        val minutes = call.argument<Int>("minutes") ?: 0
+                        require(pkg.isNotBlank() && minutes in 0..1440)
+                        val edit = getSharedPreferences("focus", Context.MODE_PRIVATE).edit()
+                        if (minutes == 0) edit.remove("limit_$pkg") else edit.putInt("limit_$pkg", minutes)
+                        edit.apply()
+                        result.success(null)
+                    }
+                    "notificationPermission" -> {
+                        val allowed = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (!allowed) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                        result.success(allowed)
+                    }
                     "hasAccess" -> result.success(hasUsageAccess())
                     "openSettings" -> {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
