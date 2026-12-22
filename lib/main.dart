@@ -133,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (apps.isEmpty) const Text('Activa el acceso de uso en Inicio y actualiza.'),
         for (final app in apps) ListTile(
           title: Text(app['label'].toString()),
-          subtitle: Text(limits[app['package']] == null ? 'Sin límite' : '${limits[app['package']]} min diarios'),
+          subtitle: Text(limits[app['package']] == null ? 'Sin límite' : ((app['milliseconds'] as num? ?? 0) >= (limits[app['package']] as int) * 60000 ? 'Límite alcanzado · toma una pausa' : '${limits[app['package']]} min diarios')),
           trailing: IconButton(icon: const Icon(Icons.edit), onPressed: () => editLimit(app['package'].toString(), app['label'].toString())),
         ),
         for (final entry in limits.entries.where((e) => !apps.any((a) => a['package'] == e.key)))
